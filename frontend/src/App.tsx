@@ -1,9 +1,16 @@
+import { BrowserRouter } from 'react-router-dom'
+import { Toaster } from "react-hot-toast";
+
+import AppRoutes from './routes';
 
 function App() {
   return (
-    <div className="h-screen flex items-center justify-center">
-      <h1 className="text-4xl font-bold">QT Test Frontend</h1>
-    </div>
+    <>
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
+      <Toaster />
+    </>
   )
 }
 
