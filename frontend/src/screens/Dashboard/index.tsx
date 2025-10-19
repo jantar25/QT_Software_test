@@ -1,111 +1,164 @@
-import { ChevronDown } from 'lucide-react';
+import { BarChart3, Info } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip } from "recharts";
-
-import { fetchPublicKey, fetchUsersProto } from "../../lib/api";
-import { verifySignature } from "../../lib/cryptoVerify";
-import Statistics from '../../components/Statistics';
-import { timeRangeOptions } from '../../utils/Constants';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { fetchUsersProto } from '../../lib/api';
 import PageHeader from '../../components/ui/PageHeader';
 
+const CHART_COLORS = {
+  primary: '#16a34a',
+  grid: '#ecfdf5',
+  text: {
+    primary: '#064e3b',
+    secondary: '#065f46',
+    tertiary: '#047857',
+  },
+  border: '#d1fae5',
+};
+
+
+const chartMargins = { top: 10, right: 20, left: 10, bottom: 20 };
+
 const Dashboard: React.FC = () => {
-  const [chartData, setChartData] = useState<any[]>([]);
+  const [chartData, setChartData] = useState<{ date: string; count: number }[]>([]);
+  const [isLoadingUsers, setIsLoadingUsers] = useState(false);
 
-  const [timeRange, setTimeRange] = useState(timeRangeOptions[0].value);
-  const isLoading = false;
-  const bookingStats = {
-    totalBookings: 0,
-    completedBookings: 0,
-    cancelledBookings: 0,
-  };
-  const analyticsData: any[] = [];
-  const selectedViewMode = '';
+  useEffect(() => {
+    async function load() {
+      setIsLoadingUsers(true);
+      const allUsers = await fetchUsersProto();
+      setIsLoadingUsers(false);
 
-    const handleTimeRangeChange = (range: string) => {
-        setTimeRange(range);
-    };
+      const counts: Record<string, number> = {};
+      allUsers.forEach((u: any) => {
+        const date = u.createdAt.split('T')[0];
+        counts[date] = (counts[date] || 0) + 1;
+      });
 
-    const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+      const data = Object.entries(counts)
+        .map(([date, count]) => ({ date, count }))
+        .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
-    const selectedOption = timeRangeOptions.find((option) => option.value === timeRange);
+      setChartData(data);
+    }
 
-    useEffect(() => {
-        async function load() {
-        const pubKey = await fetchPublicKey();
-        const allUsers = await fetchUsersProto();
-        const verifiedUsers = [];
+    load();
+  }, []);
 
-        for (const u of allUsers) {
-            const valid = await verifySignature(pubKey, u.email, u.signature);
-            if (valid) verifiedUsers.push(u);
-        }
+  return (
+    <div className="p-4 max-w-full overflow-hidden ml-16 md:ml-0">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6">
+        <PageHeader title="Dashboard" subtitle="Welcome back, Bulambo" />
+      </div>
 
-        // Chart: group users by date
-        const counts: Record<string, number> = {};
-        verifiedUsers.forEach((u: any) => {
-            const date = u.createdAt.split("T")[0];
-            counts[date] = (counts[date] || 0) + 1;
-        });
-        const data = Object.entries(counts).map(([date, count]) => ({ date, count }));
-        setChartData(data);
-        }
-        load();
-    }, []);
-
-    return (
-        <div className="p-4 max-w-full overflow-hidden ml-16 md:ml-0">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6">
-                <PageHeader title="Dashboard" subtitle={`Welcome back, Bulambo`} />
-
-                <div className="mt-3 sm:mt-0 flex items-center gap-3">
-                    <div className="relative">
-                        <button
-                            onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                            className="flex items-center gap-2 px-3 py-2 text-sm bg-white border border-gray-200 rounded-md hover:bg-gray-50 transition-colors shadow-sm"
-                        >
-                            <span className="font-medium text-gray-700">{selectedOption?.label || 'MONTHLY'}</span>
-                            <ChevronDown size={16} className={`text-gray-500 transition-transform ${isDropdownOpen ? 'transform rotate-180' : ''}`} />
-                        </button>
-
-                        {isDropdownOpen && (
-                            <div className="absolute right-0 mt-1 w-40 bg-white rounded-md shadow-lg z-10 border border-gray-100">
-                                {timeRangeOptions.map((option) => (
-                                    <button
-                                        key={option.value}
-                                        className={`block w-full text-left px-4 py-2 text-sm hover:bg-gray-50 transition-colors ${timeRange === option.value ? 'bg-gray-50 text-primary-navy font-medium' : 'text-gray-700'
-                                            }`}
-                                        onClick={() => {
-                                            handleTimeRangeChange(option.value);
-                                            setIsDropdownOpen(false);
-                                        }}
-                                    >
-                                        {option.label}
-                                    </button>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-                </div>
+      {isLoadingUsers && (
+        <div className="bg-white rounded-xl shadow-sm p-5 w-full border border-gray-100">
+          <div className="w-full h-64 flex items-center justify-center">
+            <div className="animate-pulse flex flex-col items-center justify-center w-full h-full">
+              <div className="h-4 bg-gray-200 rounded-full w-2/3 mb-3" />
+              <div className="h-4 bg-gray-200 rounded-full w-1/2 mb-3" />
+              <div className="h-4 bg-gray-200 rounded-full w-3/5" />
             </div>
-
-            <div className="border rounded-lg p-4 bg-white shadow">
-                <h2 className="text-xl mb-2">Users Created per Day</h2>
-                <LineChart width={600} height={300} data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="date" />
-                <YAxis allowDecimals={false} />
-                <Tooltip />
-                <Line type="monotone" dataKey="count" stroke="#2563eb" />
-                </LineChart>
-            </div>
-
-            <div className="grid grid-cols-1 gap-6 mb-6">
-                <Statistics
-                    {...({ bookingStats, timeRange, viewMode: selectedViewMode, isLoading, analyticsData } as any)}
-                />
-            </div>
+          </div>
         </div>
-    );
+      )}
+
+      {!isLoadingUsers && chartData.length > 0 ? (
+        <div className="bg-white rounded-xl shadow-sm p-5 w-full border border-gray-100">
+          <div className="flex justify-between items-center mb-6 pb-2 border-b border-gray-100">
+            <div className="flex items-center gap-2.5">
+              <div className="bg-green-50 p-1.5 rounded-md">
+                <BarChart3 className="text-green-600" size={18} />
+              </div>
+              <h2 className="text-base sm:text-lg font-semibold text-gray-800">
+                User Creation Statistics
+              </h2>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className="group relative">
+                <Info
+                  size={16}
+                  className="text-gray-500 cursor-help hover:text-gray-700 transition-colors"
+                />
+                <div className="absolute right-0 bottom-full hidden group-hover:block bg-white p-3 shadow-lg rounded-lg border border-gray-200 text-xs w-56 mb-2 z-10">
+                  <p className="text-gray-800">
+                    Shows the number of new users created per day over the last 7 days.
+                  </p>
+                </div>
+              </div>
+              <div className="px-3 py-1.5 text-xs bg-green-50 text-green-700 rounded-md font-medium">
+                Weekly
+              </div>
+            </div>
+          </div>
+
+          <div className="w-full h-64 sm:h-72 flex items-center justify-center">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartData} margin={chartMargins} barSize={40}>
+                <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
+                <XAxis
+                  dataKey="date"
+                  axisLine={{ stroke: CHART_COLORS.border }}
+                  tickLine={false}
+                  tick={{
+                    fontSize: 12,
+                    fill: CHART_COLORS.text.secondary,
+                    fontWeight: 500,
+                  }}
+                  dy={10}
+                />
+                <YAxis
+                  allowDecimals={false}
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{
+                    fontSize: 11,
+                    fill: CHART_COLORS.text.tertiary,
+                  }}
+                  width={30}
+                />
+                <Tooltip
+                  cursor={{ fill: 'rgba(0, 0, 0, 0.04)' }}
+                  contentStyle={{
+                    backgroundColor: '#fff',
+                    borderRadius: '8px',
+                    border: '1px solid #e5e7eb',
+                  }}
+                  labelStyle={{ color: '#111827', fontWeight: 500 }}
+                  itemStyle={{ color: CHART_COLORS.primary }}
+                />
+                <Bar
+                  dataKey="count"
+                  fill={CHART_COLORS.primary}
+                  radius={[6, 6, 0, 0]}
+                  animationDuration={800}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      ) : (
+        !isLoadingUsers && (
+          <div className="bg-white rounded-xl shadow-sm p-5 w-full border border-gray-100">
+            <div className="w-full h-64 flex items-center justify-center">
+              <div className="flex flex-col items-center justify-center text-gray-500 h-full">
+                <BarChart3 size={32} className="mb-3 text-gray-400" />
+                <p className="text-sm">No user data available</p>
+              </div>
+            </div>
+          </div>
+        )
+      )}
+    </div>
+  );
 };
 
 export default Dashboard;

@@ -16,7 +16,7 @@ const UserMenu: React.FC = () => {
         role: 'Admin',
     };
 
-    useClickOutside( () => {
+    useClickOutside(dropdownRef, () => {
         setShowUserDropdown(false);
     });
 
