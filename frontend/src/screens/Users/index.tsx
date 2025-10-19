@@ -5,8 +5,6 @@ import { Link } from 'react-router-dom';
 
 import { fetchPublicKey, fetchUsersProto } from "../../lib/api";
 import { verifySignature } from "../../lib/cryptoVerify";
-import ENDPOINTS from "../../services/Endpoints";
-import newInstance from "../../services/newInstance";
 import Pagination from '../../components/Pagination';
 import Spinner from '../../components/Spinner/Spinner';
 import PopModal from '../../components/Modals/PopModal';
@@ -44,11 +42,11 @@ const Users = () => {
         totalPages: 1,
         totalUsers: 1,
         page: 1,
-        limit: 5,
+        limit: 10,
         users: [],
       })
     const [isFetching, setIsFetching] = useState<boolean>(false);
-    console.log("Users List:", usersList);
+    
     const searchParams: UserParams = {
         page: usersList.page,
         limit: usersList.limit,
@@ -110,11 +108,16 @@ const Users = () => {
     const handleUserStatus = async (userToUpdate: User) => {
         setLoading(true);
         try {
-            const response = await newInstance.put(`${ENDPOINTS.updateUser}/${userToUpdate?.id}/status`, {
-                status: userToUpdate.status === 'active' ? 'inactive' : 'active',
-            });
+            const response = await fetch(`http://localhost:5000/users/${userToUpdate?.id}`, {
+                method: 'PUT',
+                headers: {
+                'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ status: userToUpdate.status === 'active' ? 'inactive' : 'active', role: userToUpdate.role }),
+              });
+
             if (response.status === 200) {
-                const successMessage = response?.data?.message;
+                const successMessage = 'User status updated successfully';
                 toast.success(successMessage, {
                   position: "top-center",
                   duration: 3000,
@@ -138,9 +141,11 @@ const Users = () => {
       const handleUserDeletion = async (userToUpdate: User) => {
         setLoading(true);
         try {
-            const response = await newInstance.delete(`${ENDPOINTS.updateUser}/${userToUpdate?.id}`);
-            if (response.status === 200) {
-                const successMessage = response?.data?.message;
+            const response = await fetch(`http://localhost:5000/users/${userToUpdate?.id}`, {
+                method: 'DELETE'
+            });
+            if (response.status === 204) {
+                const successMessage = 'User deleted successfully';
                 toast.success(successMessage, {
                   position: "top-center",
                   duration: 3000,

@@ -55,9 +55,11 @@ router.put("/:id", async (req, res) => {
   const { email, role, status } = req.body;
   const db = await openDb();
 
-  // if email changed we must recompute hash+signature
   if (email) {
-    const signature = signData(email)
+    if (!/\S+@\S+\.\S+/.test(email)) {
+      return res.status(400).json({ error: "Invalid email format." });
+    }
+    const signature = signData(email);
     await db.run(
       `UPDATE users SET email=?, role=?, status=?, signature=? WHERE id=?`,
       email,
@@ -75,7 +77,7 @@ router.put("/:id", async (req, res) => {
     );
   }
   const row = await db.get(`SELECT id, email, role, status, createdAt FROM users WHERE id=?`, id);
-  res.json(row);
+  res.status(200).json(row);
 });
 
 // Delete

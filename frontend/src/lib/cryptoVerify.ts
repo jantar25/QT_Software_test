@@ -30,6 +30,5 @@ export async function verifySignature(publicPem: string, email: string, signatur
     domSignature,
     dataBuffer
   );
-  console.log("Signature verified:", verified);
   return verified;
 }

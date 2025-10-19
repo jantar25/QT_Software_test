@@ -10,11 +10,12 @@ interface User {
     id?: string;
     email: string;
     role: string;
+    status?: string;
 }
 
 interface UserModelProps {
     handleClose: () => void;
-    selectedUser?: User;
+    selectedUser: User;
 }
 
 const UserModel:React.FC<UserModelProps> = (props) => {
@@ -35,11 +36,24 @@ const UserModel:React.FC<UserModelProps> = (props) => {
             return;
         }
 
+        if (user.email && !/\S+@\S+\.\S+/.test(user.email)) {
+            toast.error("Please enter a valid email address.", {
+              position: "top-center",
+            });
+            return;
+        }
+
         setLoading(true);
         try {
-            const response = await newInstance.put(`${ENDPOINTS.updateUser}/${selectedUser?.id}`, user);
+            const response = await fetch(`http://localhost:5000/users/${selectedUser?.id}`, {
+                method: 'PUT',
+                headers: {
+                'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ ...selectedUser, role: user.role, email: user.email }),
+              });
             if (response.status === 200) {
-                const successMessage = response?.data?.message;
+                const successMessage = 'User status updated successfully';
                 toast.success(successMessage, {
                   position: "top-center",
                   duration: 3000,
