@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package proto;
+
+message User {
+  int32 id = 1;
+  string email = 2;
+  string role = 3;
+  string status = 4;
+  string createdAt = 5;
+  bytes signature = 6;
+}
+
+message UsersList {
+  repeated User users = 1;
+}
+
+message PublicKey {
+  string algorithm = 1;
+  bytes key = 2; // raw PEM bytes
+}
