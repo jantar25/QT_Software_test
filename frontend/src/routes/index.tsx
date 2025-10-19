@@ -9,6 +9,7 @@ import NotFound from '../screens/ErrorPages/NotFound';
 import Login from '../screens/Login';
 import Dashboard from '../screens/Dashboard';
 import Users from '../screens/Users';
+import CreateUser from '../screens/Users/create';
 
 
 const AppRoutes = () => {
@@ -21,6 +22,7 @@ const AppRoutes = () => {
           <Route element={<MainLayout />}>
             <Route index element={<Dashboard />} />
             <Route path={ROUTES.USERS} element={<Users />} />
+            <Route path={ROUTES.CREATE_USER} element={<CreateUser />} />
           </Route>
         </Route>
         <Route path={ROUTES.NOT_FOUND} element={<NotFound />} />

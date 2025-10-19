@@ -63,12 +63,12 @@ export const formatDate = (dateInput: Date | string) => {
   return date.toLocaleDateString('en-GB', options);
 }
 
-export const displayUserRole = (role: number) => {
+export const displayUserRole = (role: string) => {
   switch (role) {
-    case 1:
-      return 'Admin';
-    case 2:
-      return 'Editor';
+    case 'admin':
+      return 'Administrator';
+    case 'user':
+      return 'User';
     default:
       return 'Viewer';
   }

@@ -1,7 +1,7 @@
 import axios from "axios";
 import authService from "./authService";
 
-const newInstance = axios.create({ baseURL: "https://api.example.com" })
+const newInstance = axios.create({ baseURL: "http://localhost:5000" })
 
 newInstance.interceptors.request.use(async (config) => {
   const token = authService.getToken()

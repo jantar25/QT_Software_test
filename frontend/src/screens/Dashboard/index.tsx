@@ -1,10 +1,16 @@
 import { ChevronDown } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip } from "recharts";
+
+import { fetchPublicKey, fetchUsersProto } from "../../lib/api";
+import { verifySignature } from "../../lib/cryptoVerify";
 import Statistics from '../../components/Statistics';
 import { timeRangeOptions } from '../../utils/Constants';
 import PageHeader from '../../components/ui/PageHeader';
 
 const Dashboard: React.FC = () => {
+  const [chartData, setChartData] = useState<any[]>([]);
+
   const [timeRange, setTimeRange] = useState(timeRangeOptions[0].value);
   const isLoading = false;
   const bookingStats = {
@@ -22,6 +28,29 @@ const Dashboard: React.FC = () => {
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
     const selectedOption = timeRangeOptions.find((option) => option.value === timeRange);
+
+    useEffect(() => {
+        async function load() {
+        const pubKey = await fetchPublicKey();
+        const allUsers = await fetchUsersProto();
+        const verifiedUsers = [];
+
+        for (const u of allUsers) {
+            const valid = await verifySignature(pubKey, u.email, u.signature);
+            if (valid) verifiedUsers.push(u);
+        }
+
+        // Chart: group users by date
+        const counts: Record<string, number> = {};
+        verifiedUsers.forEach((u: any) => {
+            const date = u.createdAt.split("T")[0];
+            counts[date] = (counts[date] || 0) + 1;
+        });
+        const data = Object.entries(counts).map(([date, count]) => ({ date, count }));
+        setChartData(data);
+        }
+        load();
+    }, []);
 
     return (
         <div className="p-4 max-w-full overflow-hidden ml-16 md:ml-0">
@@ -57,6 +86,17 @@ const Dashboard: React.FC = () => {
                         )}
                     </div>
                 </div>
+            </div>
+
+            <div className="border rounded-lg p-4 bg-white shadow">
+                <h2 className="text-xl mb-2">Users Created per Day</h2>
+                <LineChart width={600} height={300} data={chartData}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="date" />
+                <YAxis allowDecimals={false} />
+                <Tooltip />
+                <Line type="monotone" dataKey="count" stroke="#2563eb" />
+                </LineChart>
             </div>
 
             <div className="grid grid-cols-1 gap-6 mb-6">

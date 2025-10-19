@@ -1,20 +1,23 @@
 import { useState, useEffect } from 'react';
 import toast from "react-hot-toast";
+import { UserPen, ShieldCheck, ShieldBan, Trash } from 'lucide-react'
+import { Link } from 'react-router-dom';
 
+import { fetchPublicKey, fetchUsersProto } from "../../lib/api";
+import { verifySignature } from "../../lib/cryptoVerify";
 import ENDPOINTS from "../../services/Endpoints";
 import newInstance from "../../services/newInstance";
 import Pagination from '../../components/Pagination';
 import Spinner from '../../components/Spinner/Spinner';
 import PopModal from '../../components/Modals/PopModal';
+import UserModel from '../../components/Modals/UserModel';
 import { formatDate, displayUserRole } from '../../utils/helper';
 
 interface User {
     id: string;
-    firstName: string;
-    lastName: string;
     email: string;
-    rolePermissionsId: number;
-    isActive: boolean;
+    role: string;
+    status: string;
     createdAt: string;
 }
 
@@ -33,8 +36,6 @@ interface UserParams {
 
 
 const Users = () => {
-    const [activeDropdown, setActiveDropdown] = useState<number | null>(null);
-    const [activeModal, setActiveModal] = useState<boolean>(false);
     const [selectedUser, setSelectedUser] = useState<User | null>(null);
     const [toggleActivate, setToggleActivate] = useState<User | null>(null);
     const [toggleDeletion, setToggleDeletion] = useState<User | null>(null);
@@ -47,7 +48,7 @@ const Users = () => {
         users: [],
       })
     const [isFetching, setIsFetching] = useState<boolean>(false);
-
+    console.log("Users List:", usersList);
     const searchParams: UserParams = {
         page: usersList.page,
         limit: usersList.limit,
@@ -58,27 +59,31 @@ const Users = () => {
 
     const handleToggleEditUser = (userToEdit: User) => {
         setSelectedUser(userToEdit);
-        setActiveDropdown(null);
-    };
-
-    const toggleDropdown = (index: number) => {
-        setActiveDropdown(activeDropdown === index ? null : index);
     };
 
     const handleToggleDeleteUser = (userToDelete: User) => {
         setToggleDeletion(userToDelete);
     };
 
-    const getUsers = async (searchUsersParams: UserParams) => {
+    const getUsers = async () => {
         setIsFetching(true);
         try {
-            const response = await newInstance.get(ENDPOINTS.getUsers, {
-                params: { ...searchUsersParams },
-              });
-
-            if (response.status === 200) {
-                setUsersList(response.data);
+            const pubKey = await fetchPublicKey();
+            const allUsers = await fetchUsersProto();
+            const verifiedUsers = [];
+    
+            for (const u of allUsers) {
+                const valid = await verifySignature(pubKey, u.email, u.signature);
+                if (valid) verifiedUsers.push(u);
             }
+
+            setUsersList({
+                totalPages: Math.ceil(verifiedUsers.length / searchParams.limit),
+                totalUsers: verifiedUsers.length,
+                page: searchParams.page,
+                limit: searchParams.limit,
+                users: verifiedUsers.slice(indexOfFirstEntry, indexOfLastEntry),
+            });
             setIsFetching(false);
         } catch (error: any) {
             const errorMessage = error.response?.data?.message || error.message || "An error occurred during fetching";
@@ -93,26 +98,20 @@ const Users = () => {
 
     const handlePageChange = (page: number) => {
         setUsersList({ ...usersList, page: page })
-        getUsers({ ...searchParams, page: page })
+        getUsers()
       }
 
-    const handleCloseUserCreation = () => {
-        setActiveModal(false)
-        getUsers(searchParams);
-        setActiveDropdown(null)
-    }
 
     const handleCloseUserEdition = () => {
         setSelectedUser(null)
-        getUsers(searchParams);
-        setActiveDropdown(null)
+        getUsers();
     }
 
     const handleUserStatus = async (userToUpdate: User) => {
         setLoading(true);
         try {
             const response = await newInstance.put(`${ENDPOINTS.updateUser}/${userToUpdate?.id}/status`, {
-                status: !userToUpdate.isActive,
+                status: userToUpdate.status === 'active' ? 'inactive' : 'active',
             });
             if (response.status === 200) {
                 const successMessage = response?.data?.message;
@@ -121,9 +120,8 @@ const Users = () => {
                   duration: 3000,
                   className: "success",
                 });
-                getUsers(searchParams)
+                getUsers()
                 setToggleActivate(null)
-                setActiveDropdown(null)
             }
         } catch (error:any) {
             const errorMessage = error.response?.data?.message || error.message || "An error occurred during fetching";
@@ -148,9 +146,8 @@ const Users = () => {
                   duration: 3000,
                   className: "success",
                 });
-                getUsers(searchParams)
+                getUsers()
                 setToggleDeletion(null)
-                setActiveDropdown(null)
             }
         } catch (error:any) {
             const errorMessage = error.response?.data?.message || error.message || "An error occurred during fetching";
@@ -165,26 +162,26 @@ const Users = () => {
       }
     
     useEffect(() => {
-        getUsers(searchParams);
+        getUsers();
     }, []);
 
     return (
-        <div className=" w-screen min-h-screen py-16 px-4 md:px-16">
+        <div className="min-h-screen py-16 px-4 md:px-16">
             <div className="mb-4 text-sm text-gray-500">
             Dashboard <span className="text-green-700">Users</span>
             </div>
             <h1 className="text-3xl font-bold mb-4">Users</h1>
             <div className="flex justify-end mb-4">
-                <button className="bg-green-700 text-white px-4 py-2 rounded-lg hover:bg-green-800 cursor-pointer" onClick={() => setActiveModal(true)} >
+                <Link to="/create" className="bg-green-700 text-white px-4 py-2 rounded-lg hover:bg-green-800 cursor-pointer">
                     Create User
-                </button>
+                </Link>
             </div>
 
             <div className="overflow-x-scroll">
                 <table className="min-w-full bg-white border border-gray-200 rounded-lg">
                 <thead>
                     <tr className="bg-gray-50 text-left">
-                    <th className="px-4 py-3 border-b text-gray-600">Name</th>
+                    <th className="px-4 py-3 border-b text-gray-600">Email</th>
                     <th className="px-4 py-3 border-b text-gray-600">Role</th>
                     <th className="px-4 py-3 border-b text-gray-600">Status</th>
                     <th className="px-4 py-3 border-b text-gray-600">Created At</th>
@@ -213,21 +210,17 @@ const Users = () => {
                         {usersList.users.map((user, index) => (
                         <tr key={index} className="border-b hover:bg-gray-50">
                             <td className="px-4 py-3 flex items-center space-x-3">
-                                <div className="w-8 md:w-12 h-8 md:h-12 text-white bg-dark-brand rounded-full flex items-center justify-center bg-main cursor-pointer">
-                                    <p className="text-lg md:text-xl text-yellow-extended font-bold">{user.firstName?.charAt(0).toUpperCase()}</p>
-                                    <p className="text-lg md:text-xl text-yellow-extended font-bold">{user.lastName?.charAt(0).toUpperCase()}</p>
+                                <div className="w-8 md:w-12 h-8 md:h-12 text-white bg-green-500 rounded-full flex items-center justify-center bg-main cursor-pointer">
+                                    <p className="text-lg md:text-xl text-yellow-extended font-bold">{user.email?.charAt(0).toUpperCase()}</p>
                                 </div>
                                 <div>
-                                    <div className="text-gray-800 font-semibold">
-                                        {user.firstName} {user.lastName}
-                                    </div>
                                     <div className="text-sm text-gray-500">{user.email}</div>
                                 </div>
                             </td>
-                            <td className="px-4 py-3 text-gray-700">{displayUserRole(user.rolePermissionsId)}</td>
+                            <td className="px-4 py-3 text-gray-700">{displayUserRole(user.role)}</td>
                             <td className="px-4 py-3">
-                                <span className={`px-2 py-1 rounded text-sm ${user.isActive? "bg-green-100 text-green-700": "bg-red-100 text-red-700"}`}>
-                                    {user.isActive ? "Active" : "Inactive"}
+                                <span className={`px-2 py-1 rounded text-sm ${user.status === 'active'? "bg-green-100 text-green-700": "bg-red-100 text-red-700"}`}>
+                                    {user.status === 'active' ? "Active" : "Inactive"}
                                 </span>
                             </td>
                             <td className="px-4 py-3 text-gray-700">
@@ -235,24 +228,15 @@ const Users = () => {
                             </td>
                             <td className="px-4 py-3 text-gray-700">
                                 <div className="relative">
-                                    <button onClick={() => toggleDropdown(index)} className="p-1 rounded-full hover:bg-gray-100" >
-                                        <svg className="w-6 h-6 text-gray-500" viewBox="0 0 24 24" fill="currentColor">
-                                            <path d="M12 13a1 1 0 100-2 1 1 0 000 2zm7 0a1 1 0 100-2 1 1 0 000 2zM5 13a1 1 0 100-2 1 1 0 000 2z" />
-                                        </svg>
+                                    <button onClick={() => handleToggleEditUser(user)} className="p-1 rounded-full hover:bg-gray-100" >
+                                        <UserPen />
                                     </button>
-                                    {activeDropdown === index && (
-                                        <div className="absolute right-0 w-48 bg-white rounded-md shadow-lg z-50 border">
-                                            <button className="w-full px-4 py-2 text-left text-gray-700 hover:bg-gray-100 rounded-t-md" onClick={() => handleToggleEditUser(user)} >
-                                                Edit
-                                            </button>
-                                            <button className="w-full px-4 py-2 text-left text-gray-700 hover:bg-gray-100" onClick={() => setToggleActivate(user) } >
-                                               {user.isActive? 'Deactivate': 'Activate'} 
-                                            </button>
-                                            <button className="w-full px-4 py-2 text-left test-white text-red-700 hover:bg-red-100 rounded-t-md" onClick={() => handleToggleDeleteUser(user)} >
-                                                Delete
-                                            </button>
-                                        </div>
-                                    )}
+                                    <button onClick={() => setToggleActivate(user)} className="p-1 rounded-full hover:bg-gray-100" >
+                                        {user.status === 'active' ? <ShieldBan /> : <ShieldCheck />}
+                                    </button>
+                                    <button onClick={() => handleToggleDeleteUser(user)} className="p-1 rounded-full hover:bg-gray-100" >
+                                       <Trash />
+                                    </button>
                                 </div>
                             </td>
                         </tr>
@@ -278,9 +262,9 @@ const Users = () => {
 
             {toggleActivate && (
                 <PopModal
-                    title={ `You are about to ${toggleActivate.isActive ? 'deactivate' : 'activate'} this User`}
-                    message={`Are you sure you want to ${toggleActivate?.isActive ? 'deactivate' : 'activate'}
-                    this user? This user will ${toggleActivate?.isActive ? 'not' : ''} be able to access the system.`}
+                    title={ `You are about to ${toggleActivate.status === 'active' ? 'deactivate' : 'activate'} this User`}
+                    message={`Are you sure you want to ${toggleActivate?.status === 'active' ? 'deactivate' : 'activate'}
+                    this user? This user will ${toggleActivate?.status === 'active' ? 'not' : ''} be able to access the system.`}
                     onClose={() => setToggleActivate(null)}
                     onContinue={() => handleUserStatus(toggleActivate)}
                     loading={loading}
@@ -298,13 +282,9 @@ const Users = () => {
                 />
             )}
 
-            {/* {activeModal && (
-                <UserModel handleClose={handleCloseUserCreation} />
-            )}
-
             {selectedUser && (
                 <UserModel handleClose={handleCloseUserEdition} selectedUser={selectedUser} />
-            )} */}
+            )}
         </div>
     );
 };

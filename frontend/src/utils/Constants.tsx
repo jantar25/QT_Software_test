@@ -32,3 +32,9 @@ export const CATEGORY_CONFIG = [
     { dataKey: 'Cancelled', fill: CHART_COLORS.cancelled },
     { dataKey: 'Failed', fill: CHART_COLORS.failed },
 ];
+
+export const userRoles:{ id: string, roleTitle: string }[] = [
+    { id: 'admin', roleTitle: 'Administrator' },
+    { id: 'user', roleTitle: 'User' },
+    { id: 'viewer', roleTitle: 'Viewer' },
+];
